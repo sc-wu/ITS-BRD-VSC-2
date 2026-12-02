@@ -14,7 +14,9 @@
  ******************************************************************************
  */
 
+#include <stdint.h>
 #include <stdio.h>
+#include "stm32f429xx.h"
 #include "stm32f4xx_hal.h"
 #include "init.h"
 #include "delay.h"
@@ -25,11 +27,14 @@
 #include "LCD_Touch.h"
 #include "error.h"
 #include "iks01a3.h"
+#include "timer.h"
 
 #define NUMBER_OF_AXES 3
 #define SIZE_OF_BUFFER 32
 #define SIZE_OF_STRING 64
 #define DECIMAL_DIGITS 2
+
+#define PUFFER_GROESSE 1024
 
 /* Helper function for printing floats & doubles
  * @attention
@@ -95,6 +100,81 @@ char *print_double(char *str, double v, int decimalDigits)
     return str;
 }
 
+// 3.1 a)
+int kontinuierlicher_datenstrom()
+{
+	int32_t axes[NUMBER_OF_AXES] = {0};
+
+	while (1) {
+		acc_gyro.get_a_axes(axes);
+		printf("%6d %6d %6d ", axes[0], axes[1], axes[2]); // LSM6DSO [acc/mg]
+
+		acc_gyro.get_g_axes(axes);
+		printf("%6d %6d %6d ", axes[0], axes[1], axes[2]); // LSM6DSO [gyro/mdps]
+
+		accelerometer.get_a_axes(axes);
+		printf("%6d %6d %6d ", axes[0], axes[1], axes[2]); // LIS2DW12 [acc/mg]
+
+		magnetometer.get_m_axes(axes);
+		printf("%6d %6d %6d", axes[0], axes[1], axes[2]); // LIS2MDL [mag/mgauss]
+
+		printf("\r\n");
+
+		//delay(1500);
+	}
+}
+
+// 3.1 c)
+void werte_sammeln_und_ausgeben()
+{
+	int32_t axes[NUMBER_OF_AXES] = {0};
+	static int32_t puffer[PUFFER_GROESSE][12];
+	uint32_t zeitstempel[PUFFER_GROESSE];
+
+	printf("Werte Sammeln...\n");
+
+	GPIOD->BSRR = (uint16_t)1; // LED_D8 AN
+
+	for (int i = 0; i < PUFFER_GROESSE; ++i)
+	{
+		zeitstempel[i] = getTimeStamp();
+
+		acc_gyro.get_a_axes(axes); // LSM6DSO [acc/mg]
+		puffer[i][0] = axes[0];
+		puffer[i][1] = axes[1];
+		puffer[i][2] = axes[2];
+
+		acc_gyro.get_g_axes(axes); // LSM6DSO [gyro/mdps]
+		puffer[i][0] = axes[0];
+		puffer[i][1] = axes[1];
+		puffer[i][2] = axes[2];
+
+		accelerometer.get_a_axes(axes); // LIS2DW12 [acc/mg]
+		puffer[i][0] = axes[0];
+		puffer[i][1] = axes[1];
+		puffer[i][2] = axes[2];
+
+		magnetometer.get_m_axes(axes); // LIS2MDL [mag/mgauss]
+		puffer[i][0] = axes[0];
+		puffer[i][1] = axes[1];
+		puffer[i][2] = axes[2];
+	}
+
+	GPIOD->BSRR = (uint16_t)1; // LED_D8 AUS
+
+	// Seriell ausgeben
+	for (int i = 0; i < PUFFER_GROESSE; ++i)
+	{
+		// printf("%6d ", zeitstempel[i]); // Zeitstempel ausgeben
+		
+		for (int ii = 0; ii < 12; ++ii)
+		{
+			printf("%6d ", puffer[i][ii]);
+		}
+
+		printf("\r\n");
+	}
+}
 
 /**
   * @brief  Main program
@@ -115,6 +195,8 @@ int main(void){
 	initITSboard();                 // Initialisierung des ITS Boards
 	GUI_init(DEFAULT_BRIGHTNESS);   // Initialisierung des LCD Boards mit Touch
 	TP_Init(false);                 // Initialisierung des LCD Boards mit Touch
+	initTimer();
+
 	if (!checkVersionFlashFonts()) {
 	    // Ueberpruefe Version der Fonts im Flash passt nicht zur Software Version
 		Error_Handler();
@@ -143,6 +225,9 @@ int main(void){
 
 	printf("\r\n--- Starting new run ---\r\n");
 
+	// uint8_t res = 0;
+	// acc_gyro.pLsm6dso_obj->IO.ReadReg(0x6C, 0x0F, &res, 1);
+	// printf("%d\n");
 
 	acc_gyro.read_id(&id);
 	snprintf(string, sizeof(string), "LSM6DSO accelerometer & gyroscope = 0x%X", id);
@@ -179,35 +264,12 @@ int main(void){
 	printf("%s\r\n", string);
 	lcdPrintlnS(string);
 
-	while (1) {
-		printf("\r\nvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\r\n");
+	printf("LSM6DSO [acc/mg], LSM6DSO [gyro/mdps], LIS2DW12 [acc/mg], LIS2MDL [mag/mgauss]\n");
 
-		acc_gyro.get_a_axes(axes);
-		printf("LSM6DSO [acc/mg]:      %6d, %6d, %6d\r\n", axes[0], axes[1], axes[2]);
-		acc_gyro.get_g_axes(axes);
-		printf("LSM6DSO [gyro/mdps]:   %6d, %6d, %6d\r\n", axes[0], axes[1], axes[2]);
+	// kontinuierlicher_datenstrom();
+	// werte_sammeln_und_ausgeben();
 
-		accelerometer.get_a_axes(axes);
-		printf("LIS2DW12 [acc/mg]:     %6d, %6d, %6d\r\n", axes[0], axes[1], axes[2]);
-
-		magnetometer.get_m_axes(axes);
-		printf("LIS2MDL [mag/mgauss]:  %6d, %6d, %6d\r\n", axes[0], axes[1], axes[2]);
-
-		printf("---\r\n");
-
-		hum_temp.get_temp(&value1);
-		hum_temp.get_hum(&value2);
-		printf("HTS221:  [temp] %7s C,   [hum] %s%%\r\n", print_double(buffer1, value1, 2), print_double(buffer2, value2, DECIMAL_DIGITS));
-
-		press_temp.get_temp(&value1);
-		press_temp.get_press(&value2);
-		printf("LPS22HH: [temp] %7s C, [press] %s mbar\r\n", print_double(buffer1, value1, 2), print_double(buffer2, value2, DECIMAL_DIGITS));
-
-		temp.get_temp(&value1);
-		printf("STTS751: [temp] %7s C\r\n", print_double(buffer1, value1, DECIMAL_DIGITS));
-		printf("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n");
-		delay(1500);
-	}
+	while (1) {}
 }
 
 // EOF
