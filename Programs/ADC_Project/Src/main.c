@@ -29,15 +29,12 @@
 
 #define VOLT_5 5
 #define DELAY 200
-#define REG_M -0.03003571
-#define REG_B 2.15857143
-// [-0.03003571  2.15857143] [23.96649485  0.06695876]
+#define REG_M 3.3270835667384295e-05
+#define REG_B -0.0018813084277851128
 
 double korrektur(uint16_t dig) {
-	double spannung_v = (double)((double)dig / (double)0xFFF) * VOLT_5;
-
-	double distanz_cm = (REG_M * spannung_v) + REG_B;
-
+	double kehwert_distanz_cm = (REG_M * dig) + REG_B;
+	double distanz_cm = 1 / kehwert_distanz_cm;
 	return distanz_cm;
 }
 
@@ -67,7 +64,7 @@ int main(void){
 	
 	for(;;){
 		adcValue = readADCValue(3);
-		printf("ADC: %d: %d\n", (uint32_t)korrektur(adcValue), adcValue);
+		printf("ADC: %d\n", adcValue);
 		HAL_Delay(DELAY);
 	}
 }
