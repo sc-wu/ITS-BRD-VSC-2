@@ -128,8 +128,8 @@ int kontinuierlicher_datenstrom()
 void werte_sammeln_und_ausgeben()
 {
 	int32_t axes[NUMBER_OF_AXES] = {0};
-	static int32_t puffer[PUFFER_GROESSE][12];
-	uint32_t zeitstempel[PUFFER_GROESSE];
+	static int16_t puffer[PUFFER_GROESSE][12];
+	static uint32_t zeitstempel[PUFFER_GROESSE];
 
 	printf("Werte Sammeln...\n");
 
@@ -140,32 +140,42 @@ void werte_sammeln_und_ausgeben()
 		zeitstempel[i] = getTimeStamp();
 
 		acc_gyro.get_a_axes(axes); // LSM6DSO [acc/mg]
-		puffer[i][0] = axes[0];
-		puffer[i][1] = axes[1];
-		puffer[i][2] = axes[2];
+		puffer[i][0] = (int16_t) axes[0];
+		puffer[i][1] = (int16_t) axes[1];
+		puffer[i][2] = (int16_t) axes[2];
 
 		acc_gyro.get_g_axes(axes); // LSM6DSO [gyro/mdps]
-		puffer[i][0] = axes[0];
-		puffer[i][1] = axes[1];
-		puffer[i][2] = axes[2];
+		puffer[i][3] = (int16_t) axes[0];
+		puffer[i][4] = (int16_t) axes[1];
+		puffer[i][5] = (int16_t) axes[2];
 
 		accelerometer.get_a_axes(axes); // LIS2DW12 [acc/mg]
-		puffer[i][0] = axes[0];
-		puffer[i][1] = axes[1];
-		puffer[i][2] = axes[2];
+		puffer[i][6] = (int16_t) axes[0];
+		puffer[i][7] = (int16_t) axes[1];
+		puffer[i][8] = (int16_t) axes[2];
 
 		magnetometer.get_m_axes(axes); // LIS2MDL [mag/mgauss]
-		puffer[i][0] = axes[0];
-		puffer[i][1] = axes[1];
-		puffer[i][2] = axes[2];
+		puffer[i][9] = (int16_t) axes[0];
+		puffer[i][10] = (int16_t) axes[1];
+		puffer[i][11] = (int16_t) axes[2];
 	}
 
-	GPIOD->BSRR = (uint16_t)1; // LED_D8 AUS
+	GPIOD->BSRR = (uint16_t)1 << 16; // LED_D8 AUS
+
+	printf("Gesamelt!\n");
 
 	// Seriell ausgeben
-	for (int i = 0; i < PUFFER_GROESSE; ++i)
+	for (unsigned int i = 0; i < PUFFER_GROESSE; ++i)
 	{
-		// printf("%6d ", zeitstempel[i]); // Zeitstempel ausgeben
+
+		printf("%6d ", 0); // Zeitstempel ausgeben
+
+		if (i > 0)
+		{
+			printf("%6d ", zeitstempel[i] - zeitstempel[i - 1]); // Zeitstempel differenz ausgeben
+		} else {
+			printf("%6d ", 0); // Zeitstempel initial differenu ausgeben
+		}
 		
 		for (int ii = 0; ii < 12; ++ii)
 		{
@@ -225,10 +235,6 @@ int main(void){
 
 	printf("\r\n--- Starting new run ---\r\n");
 
-	// uint8_t res = 0;
-	// acc_gyro.pLsm6dso_obj->IO.ReadReg(0x6C, 0x0F, &res, 1);
-	// printf("%d\n");
-
 	acc_gyro.read_id(&id);
 	snprintf(string, sizeof(string), "LSM6DSO accelerometer & gyroscope = 0x%X", id);
 	printf("%s\r\n", string);
@@ -267,9 +273,26 @@ int main(void){
 	printf("LSM6DSO [acc/mg], LSM6DSO [gyro/mdps], LIS2DW12 [acc/mg], LIS2MDL [mag/mgauss]\n");
 
 	// kontinuierlicher_datenstrom();
-	// werte_sammeln_und_ausgeben();
 
-	while (1) {}
+	while (1) {
+		werte_sammeln_und_ausgeben();
+		printf("=========================================================");
+	}
+
+	uint8_t res = 0;
+
+	while (1) {
+		// GPIOD->BSRR = (uint16_t)1; // LED_D8 AN
+
+		// acc_gyro.pLsm6dso_obj->IO.ReadReg(0x6C, 0x0F, &res, 1);
+
+		// GPIOD->BSRR = (uint16_t)1 << 16; // LED_D8 AUS
+
+
+		// printf("%d\n", res);
+
+		// delay(100);
+	}
 }
 
 // EOF
