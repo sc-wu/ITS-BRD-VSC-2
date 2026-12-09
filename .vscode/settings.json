@@ -117,7 +117,7 @@
   "cmake.ignoreCMakeListsMissing": true,
   "C_Cpp_Runner.msvcBatchPath": "",
   "clangd.arguments": [
-    "--compile-commands-dir=${workspaceFolder}/Programs/ADC_Project/out/ADC_Project/ITSboard/Debug"
+    "--compile-commands-dir=${workspaceFolder}/Programs/ISS_Aufgabe_2/out/ISS_Aufgabe_2/ITSboard/Debug"
   ],
   "debug.hideSlowPreLaunchWarning": true,
   "debug.showInStatusBar": "never",

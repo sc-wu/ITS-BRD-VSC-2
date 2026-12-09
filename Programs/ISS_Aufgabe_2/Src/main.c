@@ -28,12 +28,14 @@
 #include "error.h"
 #include "iks01a3.h"
 #include "timer.h"
+#include <math.h>
+#include <stdlib.h>
 
 #define NUMBER_OF_AXES 3
 #define SIZE_OF_BUFFER 32
 #define SIZE_OF_STRING 64
 #define DECIMAL_DIGITS 2
-
+#define M_PI 3.141592654
 #define PUFFER_GROESSE 1024
 
 /* Helper function for printing floats & doubles
@@ -124,6 +126,55 @@ int kontinuierlicher_datenstrom()
 	}
 }
 
+void joystick_beschleunigungssensor()
+{
+	int32_t axes[NUMBER_OF_AXES] = {0};
+
+	while (1) {
+		acc_gyro.get_a_axes(axes);
+
+		int32_t x_acc = axes[0];
+		int32_t y_acc = axes[1];
+		int32_t z_acc = axes[2];
+
+		// Umrechnung in Grad
+		double x_winkel = atan((double)x_acc / (double)z_acc) * 180.0 / M_PI;
+    	double y_winkel = atan((double)y_acc / (double)z_acc) * 180.0 / M_PI;
+
+		// Skalierung auf -100 bis 100 Bereich
+		double x_val = x_winkel * (100.0 / 45.0);
+		double y_val = y_winkel * (100.0 / 45.0);
+
+		// Begrenzen auf -100 bis 100
+		double x_beg = fmin(fmax(x_val, -100), 100);
+		double y_beg = fmin(fmax(y_val, -100), 100);
+
+		printf("%6f %6f\r\n", x_beg, y_beg); // LSM6DSO [acc/mg]
+	}
+}
+
+void joystick_gyroskop()
+{
+	int32_t axes[NUMBER_OF_AXES] = {0};
+
+	acc_gyro.get_g_axes(axes);
+
+	int64_t x_int = 0;
+	int64_t y_int = 0;
+
+	while (1) {
+		acc_gyro.get_g_axes(axes);
+
+		int32_t x_gyro = axes[0];
+		int32_t y_gyro = axes[1];
+
+		x_int += x_gyro;
+		y_int += y_gyro;
+
+		printf("%6d %6d | %6d %6d\r\n", x_int, y_int, x_gyro, y_gyro); // LSM6DSO [gyro/mdps]
+	}
+}
+
 // 3.1 c)
 void werte_sammeln_und_ausgeben()
 {
@@ -168,12 +219,12 @@ void werte_sammeln_und_ausgeben()
 	for (unsigned int i = 0; i < PUFFER_GROESSE; ++i)
 	{
 
-		printf("%6d ", 0); // Zeitstempel ausgeben
+		printf("%6d ", zeitstempel[i] / TICKS_PER_US); // Zeitstempel ausgeben
 
 		if (i > 0)
 		{
-			printf("%6d ", zeitstempel[i] - zeitstempel[i - 1]); // Zeitstempel differenz ausgeben
-		} else {
+			printf("%6d ", (zeitstempel[i] - zeitstempel[i - 1]) / TICKS_PER_US); // Zeitstempel differenz ausgeben
+		} else { 
 			printf("%6d ", 0); // Zeitstempel initial differenu ausgeben
 		}
 		
@@ -274,10 +325,12 @@ int main(void){
 
 	// kontinuierlicher_datenstrom();
 
-	while (1) {
-		werte_sammeln_und_ausgeben();
-		printf("=========================================================");
-	}
+	joystick_gyroskop();
+
+	// while (1) {
+	// 	werte_sammeln_und_ausgeben();
+	// 	printf("=========================================================");
+	// }
 
 	uint8_t res = 0;
 

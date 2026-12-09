@@ -2,8 +2,11 @@
     "targetSet": {
         "Programs/ADC_Project/ADC_Project": {
             "activeTargetType": "ITSboard"
+        },
+        "Programs/ISS_Aufgabe_2/ISS_Aufgabe_2": {
+            "activeTargetType": "ITSboard"
         }
     },
-    "activeSolution": "../Programs/ADC_Project/ADC_Project.csolution.yml",
+    "activeSolution": "../Programs/ISS_Aufgabe_2/ISS_Aufgabe_2.csolution.yml",
     "activeTarget": "ITSboard"
 }
