@@ -35,7 +35,6 @@
 #define SIZE_OF_BUFFER 32
 #define SIZE_OF_STRING 64
 #define DECIMAL_DIGITS 2
-#define M_PI 3.141592654
 #define PUFFER_GROESSE 1024
 
 /* Helper function for printing floats & doubles
@@ -126,30 +125,42 @@ int kontinuierlicher_datenstrom()
 	}
 }
 
+#define M_PI 3.141592654
+
+#define GRAD_180 180.0
+#define GRAD_45 45.0
+
+#define WERT_MIN -100
+#define WERT_MAX 100
+
 void joystick_beschleunigungssensor()
 {
 	int32_t axes[NUMBER_OF_AXES] = {0};
 
-	while (1) {
-		acc_gyro.get_a_axes(axes);
+	int32_t x_acc;
+	int32_t y_acc;
+	int32_t z_acc;
 
-		int32_t x_acc = axes[0];
-		int32_t y_acc = axes[1];
-		int32_t z_acc = axes[2];
+	while (1) {
+		acc_gyro.get_a_axes(axes); // LSM6DSO [acc/mg]
+
+		x_acc = axes[0];
+		y_acc = axes[1];
+		z_acc = axes[2];
 
 		// Umrechnung in Grad
-		double x_winkel = atan((double)x_acc / (double)z_acc) * 180.0 / M_PI;
-    	double y_winkel = atan((double)y_acc / (double)z_acc) * 180.0 / M_PI;
+		double x_winkel = atan((double)x_acc / (double)z_acc) * GRAD_180 / M_PI;
+    	double y_winkel = atan((double)y_acc / (double)z_acc) * GRAD_180 / M_PI;
 
 		// Skalierung auf -100 bis 100 Bereich
-		double x_val = x_winkel * (100.0 / 45.0);
-		double y_val = y_winkel * (100.0 / 45.0);
+		double x_val = x_winkel * (WERT_MAX / GRAD_45);
+		double y_val = y_winkel * (WERT_MAX / GRAD_45);
 
 		// Begrenzen auf -100 bis 100
-		double x_beg = fmin(fmax(x_val, -100), 100);
-		double y_beg = fmin(fmax(y_val, -100), 100);
+		double x_beg = fmin(fmax(x_val, WERT_MIN), WERT_MAX);
+		double y_beg = fmin(fmax(y_val, WERT_MIN), WERT_MAX);
 
-		printf("%6f %6f\r\n", x_beg, y_beg); // LSM6DSO [acc/mg]
+		printf("%6f %6f\r\n", x_beg, y_beg);
 	}
 }
 
@@ -157,26 +168,50 @@ void joystick_gyroskop()
 {
 	int32_t axes[NUMBER_OF_AXES] = {0};
 
-	acc_gyro.get_g_axes(axes);
+	int32_t x_gyro;
+	int32_t y_gyro;
 
-	int64_t x_int = 0;
-	int64_t y_int = 0;
+	double x_sum = 0;
+	double y_sum = 0;
+
+	uint32_t zeit_jetzt;
+	uint32_t zeit_start = getTimeStamp();
+	double zeit_diff_s;
 
 	while (1) {
-		acc_gyro.get_g_axes(axes);
+		acc_gyro.get_g_axes(axes); // LSM6DSO [gyro/mdps]
 
-		int32_t x_gyro = axes[0];
-		int32_t y_gyro = axes[1];
+		// Zeitdifferenz pro Messdurchlauf messen
+		zeit_jetzt = getTimeStamp();
+		zeit_diff_s = (zeit_jetzt - zeit_start) / ((double)TICKS_PER_US * 1000000.0);
+		zeit_start = zeit_jetzt;
 
-		x_int += x_gyro;
-		y_int += y_gyro;
+		// Umwandlung von Milligrad in Grad
+		x_gyro = axes[0] / 1000;
+		y_gyro = axes[1] / 1000;
 
-		printf("%6d %6d | %6d %6d\r\n", x_int, y_int, x_gyro, y_gyro); // LSM6DSO [gyro/mdps]
+		// Skalierung auf die tatsächliche gebrauchte Zeit
+		double x_deg = zeit_diff_s * x_gyro;
+		double y_deg = zeit_diff_s * y_gyro;
+
+		// Winkel pro Sekunde Summieren um absoluten Winkel zu bestimmen
+		x_sum += x_deg;
+		y_sum += y_deg;
+		
+		// Skalierung auf -100 bis 100 Bereich
+		double x_val = x_sum * (WERT_MAX / GRAD_45);
+		double y_val = y_sum * (WERT_MAX / GRAD_45);
+
+		// Begrenzen auf -100 bis 100
+		double x_beg = fmin(fmax(x_val, WERT_MIN), WERT_MAX);
+		double y_beg = fmin(fmax(y_val, WERT_MIN), WERT_MAX);
+
+		printf("%6f %6f\r\n", x_beg, y_beg);
 	}
 }
 
 // 3.1 c)
-void werte_sammeln_und_ausgeben()
+void werte_puffern_und_ausgeben()
 {
 	int32_t axes[NUMBER_OF_AXES] = {0};
 	static int16_t puffer[PUFFER_GROESSE][12];
@@ -223,9 +258,9 @@ void werte_sammeln_und_ausgeben()
 
 		if (i > 0)
 		{
-			printf("%6d ", (zeitstempel[i] - zeitstempel[i - 1]) / TICKS_PER_US); // Zeitstempel differenz ausgeben
+			printf("%6d ", (zeitstempel[i] - zeitstempel[i - 1]) / TICKS_PER_US); // Zeitstempel Differenz ausgeben
 		} else { 
-			printf("%6d ", 0); // Zeitstempel initial differenu ausgeben
+			printf("%6d ", 0); // Zeitstempel initiale Differenz ausgeben
 		}
 		
 		for (int ii = 0; ii < 12; ++ii)
